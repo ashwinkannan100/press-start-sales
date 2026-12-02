@@ -244,6 +244,13 @@ function lab() {
   const labels = new Intl.ListFormat("en").format(leaders.map(d => d.label));
   $("lab-result").textContent = `${labels} ${leaders.length === 1 ? "leads" : "tie for the lead"} at ${percent(leaders[0].value)}`;
   context.textContent = `${d3.format(",")(cohort.length)} records in this cohort · ${regions[a]}: ${units(marketA.denominator)}M units · ${regions[b]}: ${units(marketB.denominator)}M units`;
+  const first = values[0], second = values[1];
+  const margin = (100 * (first.value - second.value)).toFixed(1);
+  const leaderA = d3.greatest(values, d => d.a);
+  const leaderB = d3.greatest(values, d => d.b);
+  $("lab-insight").textContent = leaders.length > 1
+    ? "The blended ranking is tied at the top."
+    : `${first.label} is ${margin} percentage points ahead of ${second.label} at this setting. ${regions[a]} alone favors ${leaderA.label}; ${regions[b]} alone favors ${leaderB.label}.`;
   bars("lab-chart", values, {
     height: 410, max: .5, endpoints: true,
     description: "Genre shares under your custom blend, with markers for each market’s individual share",
@@ -305,6 +312,148 @@ function requestScrollSync() {
   }
 }
 
+const titleAliases = new Map([["Pokemon Red/Pokemon Blue", "Pokémon Red/Blue"]]);
+const displayTitle = name => titleAliases.get(name) ?? name;
+let atlasData;
+let selectedYear = 2008;
+let rankingMarket = "Global";
+let duelGames;
+let duelRevealed = false;
+
+function atlasWall() {
+  const { svg, width } = plot("atlas-chart", 232, "Platform sales heatmap by release year");
+  const left = 42, right = width - 8;
+  const years = annual.map(d => d.year);
+  const x = d3.scaleBand(years, [left, right]).paddingInner(.12);
+  const y = d3.scaleBand(atlasData.platforms, [8, 202]).padding(.13);
+  const fill = d3.scaleSequentialSqrt([0, atlasData.max], d3.interpolateRgb("#272944", colors.mint));
+  svg.append("g").attr("transform", "translate(0,205)")
+    .call(d3.axisBottom(x).tickValues(width < 500 ? [1980, 1990, 2000, 2010, 2016] : [1980, 1985, 1990, 1995, 2000, 2005, 2010, 2016]))
+    .call(g => g.select(".domain").remove());
+  svg.append("g").attr("transform", `translate(${left - 3},0)`)
+    .call(d3.axisLeft(y).tickSize(0)).call(g => g.select(".domain").remove());
+  const rects = svg.append("g").selectAll("rect").data(atlasData.cells).join("rect")
+    .attr("x", d => x(d.year)).attr("y", d => y(d.platform)).attr("width", x.bandwidth())
+    .attr("height", y.bandwidth()).attr("rx", 1).attr("fill", d => fill(d.sales))
+    .style("cursor", "pointer").on("click", (_, d) => {
+      selectedYear = d.year;
+      $("release-year").value = selectedYear;
+      updateYear();
+    });
+  inspect(rects, d => `${d.year} · ${d.platform}\n${units(d.sales)}M recorded global units`);
+  rects.attr("tabindex", null); // The year slider provides the equivalent keyboard control.
+  svg.append("rect").attr("id", "atlas-highlight").attr("x", x(selectedYear) - 1)
+    .attr("y", 8).attr("width", x.bandwidth() + 2).attr("height", 194).attr("fill", "none")
+    .attr("stroke", colors.gold).attr("stroke-width", 1.5).attr("pointer-events", "none");
+  $("heat-max").textContent = units(atlasData.max) + "M units";
+  atlasData.yearPosition = year => x(year) - 1;
+}
+
+function updateYear() {
+  hideTip();
+  const cohort = atlasData.byYear.get(selectedYear);
+  const topPlatforms = Array.from(d3.rollup(cohort, group => d3.sum(group, d => d.Global), d => d.platform),
+    ([label, sales]) => ({ label, sales })).sort((a, b) => b.sales - a.sales).slice(0, 4);
+  const summary = annual.find(d => d.year === selectedYear);
+  const topGame = d3.greatest(cohort, d => d.Global);
+  $("release-value").textContent = selectedYear;
+  $("year-title").textContent = `Inside ${selectedYear}`;
+  $("year-summary").textContent = `${d3.format(",")(summary.count)} records · ${units(summary.sales)}M global units`;
+  $("year-hit").textContent = `Biggest release: ${displayTitle(topGame.name)} · ${topGame.platform} · ${units(topGame.Global)}M units.`;
+  d3.select("#atlas-highlight").attr("x", atlasData.yearPosition(selectedYear));
+  bars("year-chart", topPlatforms.map(d => ({ ...d, value: d.sales / summary.sales })), {
+    height: 182, max: 1,
+    description: `Leading platforms in ${selectedYear} by share of the year's global units`,
+    describe: d => `${d.label} · ${units(d.sales)}M units\n${percent(d.value)} of the ${selectedYear} cohort`
+  });
+}
+
+function rankingChart() {
+  hideTip();
+  const leaders = [...rows].sort((a,b) => b[rankingMarket] - a[rankingMarket] || a.rank - b.rank).slice(0, 5);
+  const first = leaders[0];
+  $("ranking-leader").textContent = `${displayTitle(first.name)} leads with ${units(first[rankingMarket])}M units.`;
+  const { svg, width } = plot("ranking-chart", 230, `Five leading releases in ${regions[rankingMarket]}`);
+  const x = d3.scaleLinear([0, first[rankingMarket]], [0, width - 70]);
+  const groups = svg.selectAll("g").data(leaders).join("g").attr("transform", (_, i) => `translate(0,${i * 45 + 6})`);
+  groups.append("rect").attr("class", "row-fill").attr("width", width).attr("height", 40);
+  groups.append("text").attr("class", "annotation").attr("y", 12).text((d, i) => `${i + 1}. ${displayTitle(d.name)} · ${d.platform}`);
+  groups.append("rect").attr("class", "focus-outline").attr("y", 21).attr("height", 8).attr("rx", 2)
+    .attr("width", d => x(d[rankingMarket])).attr("fill", d => d === duelGames.pokemon ? colors.violet : colors.mint);
+  groups.append("text").attr("x", d => x(d[rankingMarket]) + 7).attr("y", 29).text(d => units(d[rankingMarket]) + "M");
+  inspect(groups, d => `${displayTitle(d.name)} on ${d.platform}\n${units(d[rankingMarket])}M units · ${regions[rankingMarket]}`);
+}
+
+function duelChart() {
+  const { svg, width } = plot("duel-chart", 250, "Wii Sports and Pokémon Red/Blue sales side by side by market");
+  const left = width < 340 ? 90 : 104, right = width - 38;
+  const x = d3.scaleLinear([0, 45], [left, right]);
+  const y = d3.scaleBand(geographic, [5, 220]).paddingInner(.17);
+  svg.append("g").attr("transform", "translate(0,222)")
+    .call(d3.axisBottom(x).tickValues(width < 350 ? [0, 20, 40] : [0, 10, 20, 30, 40]).tickFormat(d => d + "M"));
+  const groups = svg.selectAll(".duel-row").data(geographic).join("g").attr("class", "duel-row")
+    .attr("transform", d => `translate(0,${y(d)})`);
+  groups.append("rect").attr("class", "row-fill").attr("width", width).attr("height", y.bandwidth());
+  groups.append("text").attr("x", left - 7).attr("y", y.bandwidth() / 2)
+    .attr("dominant-baseline", "central").attr("text-anchor", "end").text(d => regions[d]);
+  [[duelGames.wii, colors.mint], [duelGames.pokemon, colors.violet]].forEach(([game, fill], index) => {
+    const offset = index * y.bandwidth() / 2 + 3;
+    groups.append("rect").attr("x", left).attr("y", offset).attr("rx", 2)
+      .attr("height", y.bandwidth() / 2 - 5).attr("width", d => x(game[d]) - left).attr("fill", fill);
+    groups.append("text").attr("x", d => x(game[d]) + 5).attr("y", offset + 11).text(d => units(game[d]));
+  });
+  inspect(groups, d => `${regions[d]}\nWii Sports: ${units(duelGames.wii[d])}M\nPokémon Red/Blue: ${units(duelGames.pokemon[d])}M`);
+}
+
+function initChapters() {
+  const byYear = d3.group(rows.filter(d => d.year >= 1980 && d.year <= 2016), d => d.year);
+  const dated = Array.from(byYear.values()).flat();
+  const platforms = d3.rollups(dated, group => d3.sum(group, d => d.Global), d => d.platform)
+    .sort((a, b) => b[1] - a[1]).slice(0, 8).map(d => d[0]);
+  const summed = d3.rollup(dated, group => d3.sum(group, d => d.Global), d => d.platform, d => d.year);
+  const cells = platforms.flatMap(platform => annual.map(({ year }) => ({
+    platform, year, sales: summed.get(platform).get(year) ?? 0
+  })));
+  atlasData = { byYear, platforms, cells, max: d3.max(cells, d => d.sales) };
+  atlasWall();
+  updateYear();
+  $("release-year").oninput = event => {
+    selectedYear = +event.currentTarget.value;
+    updateYear();
+  };
+
+  duelGames = {
+    wii: rows.find(d => d.name === "Wii Sports" && d.platform === "Wii"),
+    pokemon: rows.find(d => d.name === "Pokemon Red/Pokemon Blue" && d.platform === "GB")
+  };
+  const guesses = [...document.querySelectorAll("[data-guess]")];
+  const wins = geographic.filter(key => duelGames.pokemon[key] > duelGames.wii[key]);
+  guesses.forEach(button => {
+    button.onclick = () => {
+      guesses.forEach(item => item.setAttribute("aria-pressed", item === button));
+      const correct = Number(button.dataset.guess) === wins.length;
+      $("prediction-result").textContent = `${correct ? "You called it." : "The answer is " + wins.length + "."} Japan is the only region where Pokémon outsells Wii Sports: 10.22M to 3.77M. The same game also ranks first in Japan’s full leaderboard.`;
+      duelRevealed = true;
+      $("duel-chart").hidden = false;
+      duelChart();
+    };
+  });
+
+  Object.entries(regions).forEach(([key, name]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = name;
+    button.setAttribute("aria-pressed", key === rankingMarket);
+    button.onclick = () => {
+      rankingMarket = key;
+      [...$("ranking-markets").children].forEach(item => item.setAttribute("aria-pressed", item === button));
+      rankingChart();
+    };
+    $("ranking-markets").append(button);
+  });
+  rankingChart();
+}
+
 async function init() {
   rows = await d3.csv("vgsales.csv", d => ({
     rank: +d.Rank, name: d.Name, platform: d.Platform, year: /^\d{4}$/.test(d.Year) ? +d.Year : null,
@@ -351,6 +500,7 @@ async function init() {
 
   timeline("hero-chart", true);
   renderScene();
+  initChapters();
   lab();
   search();
   syncScroll();
@@ -361,6 +511,10 @@ async function init() {
     resizeTimer = setTimeout(() => {
       timeline("hero-chart", true);
       renderScene();
+      atlasWall();
+      updateYear();
+      rankingChart();
+      if (duelRevealed) duelChart();
       lab();
       gameChart();
       syncScroll();

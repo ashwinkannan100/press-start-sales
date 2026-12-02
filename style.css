@@ -102,3 +102,40 @@ footer .wrap{display:flex;justify-content:space-between;align-items:center}
 @media(max-width:420px){.controls{grid-template-columns:repeat(2,1fr)}.controls label:first-child{grid-column:1/-1}.notes-grid{grid-template-columns:1fr}.chart-kicker{font-size:.72rem}nav{gap:.55rem}nav a{font-size:.73rem}}
 @media(max-height:650px) and (max-width:760px){.sticky .plot svg{max-height:30vh}.step{min-height:78vh}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Long-form chapters */
+.prologue,.atlas,.reversal{padding-block:clamp(3.5rem,8vw,7.25rem);border-top:1px solid var(--border)}
+.prologue{background:#1b1932}
+.atlas{background:#101e28}
+.reversal{background:radial-gradient(ellipse at 20% 25%,#282141,#17182d 68%)}
+.editorial{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(1.4rem,5vw,5rem);align-items:end}
+.editorial h2,.atlas h2{margin:.28em 0 0}
+.reading{font-size:clamp(1rem,2vw,1.18rem);color:var(--soft)}
+.reading p+p{margin-top:1em}
+.reading strong{color:var(--ink)}
+.section-intro{max-width:66ch;color:var(--soft);font-size:1.12rem;margin:.8rem 0 1.6rem}
+.atlas-grid{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(0,1fr);gap:1rem}
+.atlas-wall,.year-card,.duel-grid>figure{min-width:0}
+.atlas-wall h3,.duel-grid h3{margin-bottom:.35rem}
+.atlas-wall .plot,.duel-grid .plot{margin-top:.75rem}
+.year-card{border-top:3px solid var(--gold)}
+.year-card h3{color:var(--gold);margin-bottom:.55rem}
+.year-card #year-summary{color:var(--ink);margin-bottom:.45rem}
+.heat-legend{display:flex;gap:.6rem;align-items:center;font-size:.8rem;color:var(--soft)}
+.heat-legend i{width:clamp(48px,22%,150px);height:.45rem;background:linear-gradient(90deg,#272944,var(--mint));border-radius:3px}
+.prediction{margin-top:2rem;background:#181a32;border:1px solid #514567;border-left:3px solid var(--violet);border-radius:6px;padding:clamp(1rem,3vw,1.7rem);display:grid;grid-template-columns:1fr auto;gap:.65rem 1rem;align-items:center}
+.prediction h3{font-size:1.35rem;margin-bottom:.25rem}
+.prediction p,.chapter-bridge{color:var(--soft)}
+.prediction-options{display:flex;gap:.35rem}
+.prediction-options button{padding:.3rem .7rem;font-family:var(--mono);border:1px solid var(--border);background:var(--bg);border-radius:4px}
+.prediction-options button[aria-pressed="true"]{background:var(--violet);border-color:var(--violet);color:var(--bg)}
+#prediction-result{grid-column:1/-1;color:var(--ink)}
+.duel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1rem}
+.duel-grid figcaption{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;margin-top:.4rem}
+#ranking-markets{margin-top:.7rem}
+.ranking-leader{color:var(--mint);font-size:.95rem}
+.insight{color:var(--ink);border-left:2px solid var(--mint);padding-left:.8rem;margin-top:.85rem}
+.chapter-bridge{font-size:1.13rem;max-width:63ch;margin:1.8rem auto 0}
+.ending-question{margin-top:1.4rem;font-size:1.13rem;color:var(--ink);max-width:56ch}
+@media(max-width:850px){.atlas-grid,.duel-grid{grid-template-columns:1fr}}
+@media(max-width:660px){.editorial,.prediction{grid-template-columns:1fr}.prediction-options button{min-width:40px;min-height:38px}.reading{margin-top:.25rem}}
